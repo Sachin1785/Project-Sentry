@@ -1,0 +1,16 @@
+[project]
+name = "project-sentry"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "beautifulsoup4>=4.14.3",
+    "fastapi>=0.127.0",
+    "google-cloud-storage>=3.7.0",
+    "markdownify>=1.2.2",
+    "sec-edgar-downloader>=5.0.3",
+    "uvicorn>=0.40.0",
+    "vertexai>=1.43.0",
+    "yfinance>=1.0",
+]

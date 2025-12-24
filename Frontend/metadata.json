@@ -1,0 +1,5 @@
+{
+  "name": "Project Sentry",
+  "description": "An autonomous financial forensic agent that ingests multimodal data (SEC filings, Audio, Decks) to generate investment memorandums using Gemini 3 models.",
+  "requestFramePermissions": []
+}
