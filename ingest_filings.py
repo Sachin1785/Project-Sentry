@@ -11,13 +11,16 @@ from markdownify import markdownify as md
 # ---------------------------------------------------------
 load_dotenv()
 # IMPORTANT: SEC requires a User-Agent in specific format: "Name email@domain.com"
-USER_AGENT = os.getenv("USER_AGENT")
-BUCKET_NAME = os.getenv("BUCKET_NAME")  # Your bucket name
-GCP_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")         # Path to your JSON key
+USER_AGENT = os.getenv("USER_AGENT", "Sentry sentry@project-sentry-481914.iam.gserviceaccount.com")
+BUCKET_NAME = os.getenv("BUCKET_NAME", "sentry-financial-data-lake")  # Your bucket name
+GCP_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "project-sentry-481914-2d2d4c3bd6c9.json")         # Path to your JSON key
 # ---------------------------------------------------------
 
 # Initialize GCP Storage Client
-os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = GCP_CREDENTIALS
+if GCP_CREDENTIALS and os.path.exists(GCP_CREDENTIALS):
+    os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = GCP_CREDENTIALS
+else:
+    print(f"Warning: GCP credentials file not found at {GCP_CREDENTIALS}")
 storage_client = storage.Client()
 bucket = storage_client.bucket(BUCKET_NAME)
 

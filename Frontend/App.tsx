@@ -10,10 +10,12 @@ import {
   CheckCircle2,
   TrendingUp,
   BrainCircuit,
-  Database
+  Database,
+  Radio
 } from 'lucide-react';
 import MarkdownRenderer from './components/MarkdownRenderer';
 import ThemeToggle from './components/ThemeToggle';
+import LiveMode from './components/LiveMode';
 
 import { AppState, LogEntry, AnalysisResult, StockData } from './types';
 import { getMockStockData } from './services/mockIngestion';
@@ -27,6 +29,7 @@ import AnalysisCard from './components/AnalysisCard';
 
 const App: React.FC = () => {
   // State
+  const [activeTab, setActiveTab] = useState<'analysis' | 'live'>('analysis');
   const [ticker, setTicker] = useState<string>('GOOGL');
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [transcriptFile, setTranscriptFile] = useState<File | null>(null);
@@ -185,22 +188,51 @@ const App: React.FC = () => {
           <ThemeToggle />
         </div>
 
-        {/* Inputs */}
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Target Ticker</label>
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5" style={{ color: 'var(--google-blue)' }} size={16} />
-              <input 
-                type="text" 
-                value={ticker}
-                onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                className="w-full bg-input border border-border rounded-md py-2 pl-10 pr-3 text-foreground focus:outline-none focus:ring-2 focus:ring-ring font-mono"
-                placeholder="e.g. TSLA"
-              />
-            </div>
-            {/* No cache map UI needed, backend handles all caching */}
+        {/* Tab Navigation */}
+        <div className="flex bg-muted rounded-lg p-1">
+          <button
+            onClick={() => setActiveTab('analysis')}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              activeTab === 'analysis' 
+                ? 'bg-background text-foreground shadow-sm' 
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Upload size={16} />
+            File Analysis
+          </button>
+          <button
+            onClick={() => setActiveTab('live')}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+              activeTab === 'live' 
+                ? 'bg-background text-foreground shadow-sm' 
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Radio size={16} />
+            Live Mode
+          </button>
+        </div>
+
+        {/* Ticker Input - shared between modes */}
+        <div className="space-y-2">
+          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Target Ticker</label>
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5" style={{ color: 'var(--google-blue)' }} size={16} />
+            <input 
+              type="text" 
+              value={ticker}
+              onChange={(e) => setTicker(e.target.value.toUpperCase())}
+              className="w-full bg-input border border-border rounded-md py-2 pl-10 pr-3 text-foreground focus:outline-none focus:ring-2 focus:ring-ring font-mono"
+              placeholder="e.g. TSLA"
+            />
           </div>
+          {/* No cache map UI needed, backend handles all caching */}
+        </div>
+
+        {/* File Analysis Inputs */}
+        {activeTab === 'analysis' && (
+        <div className="space-y-6">"
 
           <div className="space-y-2">
             <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Earnings Audio (MP3/WAV)</label>
@@ -292,6 +324,28 @@ const App: React.FC = () => {
             </div>
           </div>
         </div>
+        )}
+
+        {/* Live Mode Instructions */}
+        {activeTab === 'live' && (
+        <div className="space-y-4">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <div className="flex items-start gap-3">
+              <Radio size={20} className="text-blue-600 mt-0.5" />
+              <div>
+                <h3 className="font-semibold text-blue-900 mb-2">Live Mode Instructions</h3>
+                <ul className="text-sm text-blue-800 space-y-1">
+                  <li>• Click "Start Live Monitoring" to begin recording</li>
+                  <li>• Audio is processed in 30-second chunks</li>
+                  <li>• Real-time analysis appears as updates</li>
+                  <li>• Red flags and stress levels are tracked</li>
+                  <li>• Sentry alerts highlight major issues</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        )}
 
         <button
           onClick={handleDeployAgent}
@@ -299,7 +353,9 @@ const App: React.FC = () => {
           className={`mt-auto w-full py-4 rounded-lg font-bold text-sm tracking-wide shadow-lg transition-all
             ${(appState !== AppState.IDLE && appState !== AppState.COMPLETE && appState !== AppState.ERROR)
               ? 'bg-muted text-muted-foreground cursor-not-allowed' 
-              : 'bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/20'
+              : activeTab === 'live' 
+                ? 'hidden' 
+                : 'bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/20'
             }`}
         >
           {appState === AppState.IDLE || appState === AppState.COMPLETE || appState === AppState.ERROR ? (
@@ -320,13 +376,14 @@ const App: React.FC = () => {
         <header className="flex justify-between items-end border-b border-border pb-4 shrink-0">
           <div>
             <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
-              {ticker} <span className="text-muted-foreground text-lg font-normal">/ Analysis Dashboard</span>
+              {ticker} <span className="text-muted-foreground text-lg font-normal">/ 
+                {activeTab === 'live' ? 'Live Monitor' : 'Analysis Dashboard'}</span>
             </h2>
             <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
                <span className="flex items-center gap-1"><BrainCircuit size={14} /> Model: Gemini 3.0 Pro</span>
                <span className="flex items-center gap-1">
                  <Database size={14} /> 
-                 Source: Gemini Context Cache
+                 Source: {activeTab === 'live' ? 'Live Audio Stream' : 'Gemini Context Cache'}
                </span>
                <span className="flex items-center gap-1"><Activity size={14} /> Status: {appState}</span>
             </div>
@@ -346,6 +403,9 @@ const App: React.FC = () => {
           )}
         </header>
 
+        {/* Analysis Mode Content */}
+        {activeTab === 'analysis' && (
+        <>
         {/* Top Section: Logs */}
         <section className="shrink-0">
           <Terminal logs={logs} />
@@ -395,6 +455,15 @@ const App: React.FC = () => {
              </div>
            )}
         </section>
+        </>
+        )}
+
+        {/* Live Mode Content */}
+        {activeTab === 'live' && (
+          <section className="flex-1">
+            <LiveMode ticker={ticker} />
+          </section>
+        )}
 
       </main>
       </div>

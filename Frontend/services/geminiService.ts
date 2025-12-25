@@ -87,6 +87,181 @@ export const analyzeVisualForensics = async (pdfFile: File): Promise<string> => 
   }
 };
 
+// Live Mode Audio Recording and Analysis
+export class LiveAudioRecorder {
+  private mediaRecorder: MediaRecorder | null = null;
+  private audioStream: MediaStream | null = null;
+  private audioChunks: Blob[] = [];
+  private chunkDuration: number = 30000; // 30 seconds
+  private onUpdate: ((update: any) => void) | null = null;
+  private isRecording: boolean = false;
+  private intervalId: NodeJS.Timeout | null = null;
+  private chatHistory: any[] = [];
+  private isProcessing: boolean = false;
+
+  constructor(onUpdate: (update: any) => void, chunkDurationMs: number = 30000) {
+    this.onUpdate = onUpdate;
+    this.chunkDuration = chunkDurationMs;
+  }
+
+  async startRecording(): Promise<void> {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Audio recording not supported in this browser');
+    }
+
+    try {
+      this.audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          sampleRate: 24000,
+          echoCancellation: true,
+          noiseSuppression: true
+        }
+      });
+
+      this.mediaRecorder = new MediaRecorder(this.audioStream, {
+        mimeType: 'audio/webm;codecs=opus'
+      });
+
+      this.mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          this.audioChunks.push(event.data);
+        }
+      };
+
+      this.mediaRecorder.onstop = () => {
+        console.log('MediaRecorder stopped, processing chunk...');
+        this.processAudioChunk();
+        // Restart recording immediately if still in recording state
+        if (this.isRecording && this.mediaRecorder) {
+          setTimeout(() => {
+            if (this.isRecording && this.mediaRecorder && this.mediaRecorder.state === 'inactive') {
+              console.log('Restarting recording...');
+              this.mediaRecorder.start();
+            }
+          }, 100);
+        }
+      };
+
+      this.isRecording = true;
+      this.startChunking();
+      
+    } catch (error) {
+      throw new Error(`Failed to start recording: ${error}`);
+    }
+  }
+
+  private startChunking(): void {
+    if (!this.mediaRecorder) return;
+
+    this.mediaRecorder.start();
+    
+    this.intervalId = setInterval(() => {
+      if (this.mediaRecorder && this.isRecording && this.mediaRecorder.state === 'recording') {
+        console.log('Stopping chunk for processing...');
+        this.mediaRecorder.stop();
+      }
+    }, this.chunkDuration);
+  }
+
+  private async processAudioChunk(): Promise<void> {
+    if (this.audioChunks.length === 0 || !apiKey || this.isProcessing) return;
+
+    this.isProcessing = true;
+    console.log(`Processing audio chunk with ${this.audioChunks.length} pieces...`);
+
+    try {
+      const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
+      const chunksToProcess = [...this.audioChunks]; // Copy before clearing
+      this.audioChunks = []; // Clear chunks
+
+      console.log(`Audio blob size: ${audioBlob.size} bytes`);
+
+      // Convert blob to base64
+      const base64Audio = await this.blobToBase64(audioBlob);
+      
+      const prompt = `
+        SYSTEM: You are processing a LIVE earnings call stream.
+        
+        TASK:
+        1. Listen to this new audio segment.
+        2. Update your understanding of the call.
+        3. Identify any NEW "Red Flags" or "Key Insights".
+        4. Detect Executive Stress in this specific segment.
+
+        Output JSON:
+        {
+            "timestamp": "Current Segment",
+            "transcript_summary": "One sentence summary of what was just said.",
+            "new_red_flags": ["List specific concerning statements", "Visual inconsistencies if referenced"],
+            "executive_stress": "Low/Medium/High - Reason",
+            "sentry_alert": "True if a major contradiction with 10-K history was found"
+        }
+      `;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-flash-latest',
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                data: base64Audio.split(',')[1],
+                mimeType: 'audio/webm'
+              }
+            },
+            { text: prompt }
+          ]
+        }
+      });
+
+      if (response.text && this.onUpdate) {
+        try {
+          const update = JSON.parse(response.text);
+          console.log('Received update:', update);
+          this.onUpdate({
+            ...update,
+            timestamp: new Date().toISOString()
+          });
+        } catch (parseError) {
+          console.error('Failed to parse response:', parseError);
+          console.log('Raw response:', response.text);
+        }
+      }
+    } catch (error) {
+      console.error('Error processing audio chunk:', error);
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
+  private blobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  stopRecording(): void {
+    this.isRecording = false;
+    
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+      this.intervalId = null;
+    }
+    
+    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+      this.mediaRecorder.stop();
+    }
+    
+    if (this.audioStream) {
+      this.audioStream.getTracks().forEach(track => track.stop());
+      this.audioStream = null;
+    }
+  }
+}
+
 export const generateInvestmentMemorandum = async (
   ticker: string,
   secData: string,

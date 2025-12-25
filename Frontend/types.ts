@@ -28,3 +28,18 @@ export enum AppState {
   COMPLETE = 'COMPLETE',
   ERROR = 'ERROR'
 }
+
+export interface LiveUpdate {
+  timestamp: string;
+  transcript_summary: string;
+  new_red_flags: string[];
+  executive_stress: string;
+  sentry_alert: boolean;
+}
+
+export enum LiveState {
+  IDLE = 'idle',
+  RECORDING = 'recording',
+  PROCESSING = 'processing',
+  ERROR = 'error'
+}
