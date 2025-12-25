@@ -12,23 +12,23 @@ interface AnalysisCardProps {
 
 const AnalysisCard: React.FC<AnalysisCardProps> = ({ title, icon: Icon, content, loading, colorClass }) => {
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-lg p-5 flex flex-col h-full min-h-[200px]">
+    <div className="bg-card border border-border rounded-lg p-5 flex flex-col h-full min-h-50">
       <div className="flex items-center gap-2 mb-3 shrink-0">
-        <div className={`p-2 rounded-md bg-slate-950 ${colorClass}`}>
+        <div className={`p-2 rounded-md bg-muted`} style={{ color: `var(--${colorClass})` }}>
           <Icon size={18} />
         </div>
-        <h3 className="font-semibold text-slate-200">{title}</h3>
+        <h3 className="font-semibold text-foreground">{title}</h3>
       </div>
       <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
         {loading ? (
-          <div className="h-full flex flex-col justify-center items-center gap-3 text-slate-500 animate-pulse">
+          <div className="h-full flex flex-col justify-center items-center gap-3 text-muted-foreground animate-pulse">
             <div className="w-8 h-8 border-2 border-current border-t-transparent rounded-full animate-spin" />
             <span className="text-xs font-mono">PROCESSING...</span>
           </div>
         ) : content ? (
-            <MarkdownRenderer content={content} className="prose prose-invert prose-sm max-w-none text-slate-300" />
+            <MarkdownRenderer content={content} className="prose prose-invert prose-sm max-w-none text-foreground" />
         ) : (
-          <div className="h-full flex items-center justify-center text-slate-600 text-sm italic">
+          <div className="h-full flex items-center justify-center text-muted-foreground text-sm italic">
             Awaiting input data...
           </div>
         )}

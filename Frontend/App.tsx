@@ -13,6 +13,7 @@ import {
   Database
 } from 'lucide-react';
 import MarkdownRenderer from './components/MarkdownRenderer';
+import ThemeToggle from './components/ThemeToggle';
 
 import { AppState, LogEntry, AnalysisResult, StockData } from './types';
 import { getMockStockData } from './services/mockIngestion';
@@ -145,27 +146,30 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen md:h-screen bg-slate-950 text-slate-200 font-sans md:overflow-hidden">
+    <div className="flex flex-col md:flex-row min-h-screen md:h-screen bg-background text-foreground font-sans md:overflow-hidden">
       
       {/* Sidebar / Control Panel */}
       {/* Mobile: Full width, auto height. Desktop: Fixed width, independent scroll */}
-      <aside className="w-full md:w-80 bg-slate-900 border-r border-slate-800 p-6 flex flex-col gap-8 shrink-0 md:overflow-y-auto z-10">
-        <div className="flex items-center gap-3 text-emerald-500">
-          <ShieldCheck size={32} />
-          <h1 className="text-xl font-bold tracking-tight text-white">PROJECT SENTRY</h1>
+      <aside className="w-full md:w-80 bg-card border-r border-border p-6 flex flex-col gap-8 shrink-0 md:overflow-y-auto z-10">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3" style={{ color: 'var(--google-blue)' }}>
+            <ShieldCheck size={32} />
+            <h1 className="text-xl font-bold tracking-tight text-foreground">PROJECT SENTRY</h1>
+          </div>
+          <ThemeToggle />
         </div>
 
         {/* Inputs */}
         <div className="space-y-6">
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Target Ticker</label>
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Target Ticker</label>
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 text-slate-500" size={16} />
+              <Search className="absolute left-3 top-2.5" style={{ color: 'var(--google-blue)' }} size={16} />
               <input 
                 type="text" 
                 value={ticker}
                 onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                className="w-full bg-slate-950 border border-slate-700 rounded-md py-2 pl-10 pr-3 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 font-mono"
+                className="w-full bg-input border border-border rounded-md py-2 pl-10 pr-3 text-foreground focus:outline-none focus:ring-2 focus:ring-ring font-mono"
                 placeholder="e.g. TSLA"
               />
             </div>
@@ -173,7 +177,7 @@ const App: React.FC = () => {
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Earnings Audio (MP3/WAV)</label>
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Earnings Audio (MP3/WAV)</label>
             <div className="relative group">
                <input 
                 type="file" 
@@ -184,13 +188,21 @@ const App: React.FC = () => {
               />
               <label 
                 htmlFor="audio-upload"
-                className={`flex items-center gap-3 px-4 py-3 rounded-md border border-dashed cursor-pointer transition-colors ${audioFile ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 hover:border-slate-500 bg-slate-950'}`}
+                className={`flex items-center gap-3 px-4 py-3 rounded-md border border-dashed cursor-pointer transition-colors ${
+                  audioFile 
+                    ? 'border-[var(--google-green)] bg-[var(--google-green)]/10' 
+                    : 'border-border hover:border-[var(--google-green)]/50 bg-card'
+                }`}
               >
-                <FileAudio size={20} className={audioFile ? 'text-emerald-400' : 'text-slate-500'} />
+                <FileAudio 
+                  size={20} 
+                  className={audioFile ? '' : 'text-muted-foreground'} 
+                  style={audioFile ? { color: 'var(--google-green)' } : {}}
+                />
                 <span className="text-sm truncate">{audioFile ? audioFile.name : 'Select Audio File'}</span>
               </label>
             </div>
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider mt-4">Transcript (TXT)</label>
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mt-4">Transcript (TXT)</label>
             <div className="relative group mt-1">
               <input
                 type="file"
@@ -210,16 +222,24 @@ const App: React.FC = () => {
               />
               <label
                 htmlFor="transcript-upload"
-                className={`flex items-center gap-3 px-4 py-3 rounded-md border border-dashed cursor-pointer transition-colors ${transcriptFile ? 'border-emerald-500 bg-emerald-500/10' : 'border-slate-700 hover:border-slate-500 bg-slate-950'}`}
+                className={`flex items-center gap-3 px-4 py-3 rounded-md border border-dashed cursor-pointer transition-colors ${
+                  transcriptFile 
+                    ? 'border-[var(--google-yellow)] bg-[var(--google-yellow)]/10' 
+                    : 'border-border hover:border-[var(--google-yellow)]/50 bg-card'
+                }`}
               >
-                <FileText size={20} className={transcriptFile ? 'text-emerald-400' : 'text-slate-500'} />
+                <FileText 
+                  size={20} 
+                  className={transcriptFile ? '' : 'text-muted-foreground'}
+                  style={transcriptFile ? { color: 'var(--google-yellow)' } : {}}
+                />
                 <span className="text-sm truncate">{transcriptFile ? transcriptFile.name : 'Select Transcript File'}</span>
               </label>
             </div>
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Investor Deck (PDF)</label>
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Investor Deck (PDF)</label>
             <div className="relative group">
                <input 
                 type="file" 
@@ -230,9 +250,17 @@ const App: React.FC = () => {
               />
               <label 
                 htmlFor="pdf-upload"
-                className={`flex items-center gap-3 px-4 py-3 rounded-md border border-dashed cursor-pointer transition-colors ${pdfFile ? 'border-indigo-500 bg-indigo-500/10' : 'border-slate-700 hover:border-slate-500 bg-slate-950'}`}
+                className={`flex items-center gap-3 px-4 py-3 rounded-md border border-dashed cursor-pointer transition-colors ${
+                  pdfFile 
+                    ? 'border-[var(--google-red)] bg-[var(--google-red)]/10' 
+                    : 'border-border hover:border-[var(--google-red)]/50 bg-card'
+                }`}
               >
-                <FileText size={20} className={pdfFile ? 'text-indigo-400' : 'text-slate-500'} />
+                <FileText 
+                  size={20} 
+                  className={pdfFile ? '' : 'text-muted-foreground'}
+                  style={pdfFile ? { color: 'var(--google-red)' } : {}}
+                />
                 <span className="text-sm truncate">{pdfFile ? pdfFile.name : 'Select PDF Deck'}</span>
               </label>
             </div>
@@ -244,15 +272,15 @@ const App: React.FC = () => {
           disabled={appState !== AppState.IDLE && appState !== AppState.COMPLETE && appState !== AppState.ERROR}
           className={`mt-auto w-full py-4 rounded-lg font-bold text-sm tracking-wide shadow-lg transition-all
             ${(appState !== AppState.IDLE && appState !== AppState.COMPLETE && appState !== AppState.ERROR)
-              ? 'bg-slate-800 text-slate-500 cursor-not-allowed' 
-              : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/20'
+              ? 'bg-muted text-muted-foreground cursor-not-allowed' 
+              : 'bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/20'
             }`}
         >
           {appState === AppState.IDLE || appState === AppState.COMPLETE || appState === AppState.ERROR ? (
             <span className="flex items-center justify-center gap-2"><Upload size={16} /> DEPLOY AGENT</span>
           ) : (
             <span className="flex items-center justify-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-200 animate-ping" /> PROCESSING...
+              <span className="w-2 h-2 rounded-full animate-ping" style={{ backgroundColor: 'var(--google-green)' }} /> PROCESSING...
             </span>
           )}
         </button>
@@ -263,12 +291,12 @@ const App: React.FC = () => {
       <main className="flex-1 flex flex-col gap-6 p-6 md:overflow-y-auto md:h-full relative z-0">
         
         {/* Header Stats */}
-        <header className="flex justify-between items-end border-b border-slate-800 pb-4 shrink-0">
+        <header className="flex justify-between items-end border-b border-border pb-4 shrink-0">
           <div>
-            <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-              {ticker} <span className="text-slate-500 text-lg font-normal">/ Analysis Dashboard</span>
+            <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
+              {ticker} <span className="text-muted-foreground text-lg font-normal">/ Analysis Dashboard</span>
             </h2>
-            <div className="flex gap-4 mt-2 text-sm text-slate-400">
+            <div className="flex gap-4 mt-2 text-sm text-muted-foreground">
                <span className="flex items-center gap-1"><BrainCircuit size={14} /> Model: Gemini 3.0 Pro</span>
                <span className="flex items-center gap-1">
                  <Database size={14} /> 
@@ -280,8 +308,11 @@ const App: React.FC = () => {
           
           {stockData && (
             <div className="text-right">
-              <div className="text-3xl font-mono font-bold text-white">${stockData.price.toFixed(2)}</div>
-              <div className={`text-sm font-mono flex items-center justify-end gap-1 ${stockData.change >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+              <div className="text-3xl font-mono font-bold text-foreground">${stockData.price.toFixed(2)}</div>
+              <div className={`text-sm font-mono flex items-center justify-end gap-1`}
+                   style={{
+                     color: stockData.change >= 0 ? 'var(--google-green)' : 'var(--google-red)'
+                   }}>
                 {stockData.change >= 0 ? <TrendingUp size={14} /> : <TrendingUp size={14} className="rotate-180" />}
                 {stockData.change > 0 ? '+' : ''}{stockData.change.toFixed(2)}%
               </div>
@@ -302,37 +333,38 @@ const App: React.FC = () => {
             icon={FileAudio} 
             content={results.audioAnalysis}
             loading={appState === AppState.ANALYZING_AUDIO}
-            colorClass="text-emerald-400"
+            colorClass="google-green"
           />
           <AnalysisCard 
             title="Visual Anomalies (Decks)" 
             icon={AlertTriangle} 
             content={results.visualAnalysis}
             loading={appState === AppState.ANALYZING_VISUAL}
-            colorClass="text-amber-400"
+            colorClass="google-yellow"
           />
         </section>
 
         {/* Bottom Section: Investment Memo */}
         {/* Allow this section to grow naturally. The main container (main) handles scrolling. */}
-        <section className="flex-1 bg-slate-900 border border-slate-800 rounded-lg p-6 shadow-inner min-h-min">
-           <div className="flex items-center gap-2 mb-4 text-indigo-400 border-b border-slate-800 pb-2">
+        <section className="flex-1 bg-card border border-border rounded-lg p-6 shadow-inner min-h-min">
+           <div className="flex items-center gap-2 mb-4 border-b border-border pb-2"
+                style={{ color: 'var(--google-blue)' }}>
               <CheckCircle2 size={20} />
-              <h3 className="font-bold text-lg text-slate-200">Final Investment Memorandum</h3>
+              <h3 className="font-bold text-lg text-foreground">Final Investment Memorandum</h3>
            </div>
            
            {appState === AppState.SYNTHESIZING ? (
              <div className="space-y-4 animate-pulse">
-               <div className="h-4 bg-slate-800 rounded w-3/4"></div>
-               <div className="h-4 bg-slate-800 rounded w-1/2"></div>
-               <div className="h-4 bg-slate-800 rounded w-5/6"></div>
+               <div className="h-4 bg-muted rounded w-3/4"></div>
+               <div className="h-4 bg-muted rounded w-1/2"></div>
+               <div className="h-4 bg-muted rounded w-5/6"></div>
              </div>
            ) : results.finalMemorandum ? (
-             <div className="prose prose-invert prose-emerald max-w-none">
-               <MarkdownRenderer content={results.finalMemorandum} className="prose prose-invert prose-emerald max-w-none" />
+             <div className="prose prose-invert max-w-none">
+               <MarkdownRenderer content={results.finalMemorandum} className="prose prose-invert max-w-none" />
              </div>
            ) : (
-             <div className="text-slate-600 text-center mt-10 italic">
+             <div className="text-muted-foreground text-center mt-10 italic">
                Waiting for agent to complete analysis cycle...
              </div>
            )}
