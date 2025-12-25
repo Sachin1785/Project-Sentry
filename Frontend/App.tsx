@@ -19,6 +19,7 @@ import { AppState, LogEntry, AnalysisResult, StockData } from './types';
 import { getMockStockData } from './services/mockIngestion';
 import { fetchRealSECData } from './services/secService';
 import { analyzeAudioForensics, analyzeVisualForensics, generateInvestmentMemorandum } from './services/geminiService';
+import Modal from './components/Modal';
 import Terminal from './components/Terminal';
 import AnalysisCard from './components/AnalysisCard';
 
@@ -35,6 +36,9 @@ const App: React.FC = () => {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [results, setResults] = useState<AnalysisResult>({});
   const [stockData, setStockData] = useState<StockData | null>(null);
+
+   // Modal state
+   const [showNoFileModal, setShowNoFileModal] = useState(false);
 
   // Helper to add logs
   const addLog = useCallback((message: string, type: LogEntry['type'] = 'info') => {
@@ -53,7 +57,13 @@ const App: React.FC = () => {
       addLog("Error: Ticker symbol is required.", 'error');
       return;
     }
-    
+
+    // Check for at least one file attached
+    if (!audioFile && !transcriptText && !pdfFile) {
+      setShowNoFileModal(true);
+      return;
+    }
+
     const tickerUpper = ticker.toUpperCase();
 
     // Reset state
@@ -61,10 +71,10 @@ const App: React.FC = () => {
     setStockData(null);
     setLogs([]); // Clear logs for new run
     setAppState(AppState.INGESTING);
-    
+
     try {
       addLog(`Initializing SENTRY Protocol for target: ${tickerUpper}...`, 'info');
-      
+
       // 1. Ingest Stock Data & Tools
       addLog(`Fetching real-time market data for ${tickerUpper}...`, 'info');
       const stock = await getMockStockData(tickerUpper);
@@ -94,7 +104,7 @@ const App: React.FC = () => {
         setAppState(AppState.ERROR);
         return;
       }
-      
+
       // 3. Audio Analysis
       let audioRes = "No audio provided.";
       if (audioFile || transcriptText) {
@@ -146,7 +156,23 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen md:h-screen bg-background text-foreground font-sans md:overflow-hidden">
+    <>
+      <Modal
+        isOpen={showNoFileModal}
+        onClose={() => setShowNoFileModal(false)}
+        title="No File Attached"
+      >
+        <div className="space-y-2">
+          <p>Please attach at least one file (audio, transcript, or investor deck) before running the analysis.</p>
+          <button
+            className="mt-4 px-4 py-2 bg-emerald-600 text-white rounded hover:bg-emerald-500"
+            onClick={() => setShowNoFileModal(false)}
+          >
+            OK
+          </button>
+        </div>
+      </Modal>
+      <div className="flex flex-col md:flex-row min-h-screen md:h-screen bg-background text-foreground font-sans md:overflow-hidden">
       
       {/* Sidebar / Control Panel */}
       {/* Mobile: Full width, auto height. Desktop: Fixed width, independent scroll */}
@@ -371,7 +397,8 @@ const App: React.FC = () => {
         </section>
 
       </main>
-    </div>
+      </div>
+    </>
   );
 };
 

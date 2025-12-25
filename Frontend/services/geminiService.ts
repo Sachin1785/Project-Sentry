@@ -38,7 +38,17 @@ export const analyzeAudioForensics = async (audioFile?: File | null, transcriptT
     if (transcriptText && transcriptText.trim() !== "") {
       parts.push({ text: transcriptText });
     }
-    parts.push({ text: "Analyze the tone of this earnings call clip. Identify any hesitation, uncertainty, or unusual pauses in the executive's voice or transcript that might indicate lack of confidence or hidden bad news. Be concise." });
+    parts.push({
+      text: `Provide a detailed forensic analysis of this earnings call audio and transcript. Your analysis should include:
+      
+      1. Tone and Sentiment: Assess the overall tone, sentiment, and emotional state of the speaker(s). Identify any shifts in tone throughout the clip.
+      2. Vocal Cues: Detect and describe any hesitation, uncertainty, unusual pauses, changes in pitch, speed, or volume that may indicate lack of confidence, stress, or attempts to obscure information.
+      3. Content Red Flags: Highlight any statements or responses that seem evasive, contradictory, or raise concerns based on the transcript.
+      4. Behavioral Patterns: Note any patterns in speech or behavior that are atypical for earnings calls or may suggest underlying issues.
+      5. Summary: Conclude with a risk assessment (1-10, where 10 is high risk) and a brief summary of key forensic findings.
+      
+      Be thorough and use clear, structured bullet points or sections in your response.`
+    });
 
     const response = await ai.models.generateContent({
       model: 'gemini-flash-latest', // Use latest Gemini Flash model
