@@ -1,16 +1,19 @@
 import os
+from dotenv import load_dotenv
 import shutil
 from sec_edgar_downloader import Downloader
 from google.cloud import storage
 from bs4 import BeautifulSoup
 from markdownify import markdownify as md
 
+
 # CONFIGURATION
 # ---------------------------------------------------------
+load_dotenv()
 # IMPORTANT: SEC requires a User-Agent in specific format: "Name email@domain.com"
-USER_AGENT = "Sentry sentry@project-sentry-481914.iam.gserviceaccount.com"
-BUCKET_NAME = "sentry-financial-data-lake"  # Your bucket name
-GCP_CREDENTIALS = "project-sentry-481914-2d2d4c3bd6c9.json"         # Path to your JSON key
+USER_AGENT = os.getenv("USER_AGENT")
+BUCKET_NAME = os.getenv("BUCKET_NAME")  # Your bucket name
+GCP_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")         # Path to your JSON key
 # ---------------------------------------------------------
 
 # Initialize GCP Storage Client

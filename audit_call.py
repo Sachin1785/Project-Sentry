@@ -1,8 +1,14 @@
+
+import os
+os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = os.environ.get(
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    os.path.abspath("project-sentry-481914-2d2d4c3bd6c9.json")
+)
+
 import vertexai
 from vertexai.generative_models import GenerativeModel, Part
 from vertexai.preview import caching
 import json
-import os
 
 # CONFIGURATION
 PROJECT_ID = "project-sentry-481914"
@@ -14,7 +20,7 @@ LOCATION = "us-central1"
 # appl
 # CACHE_ID_RAW = "586999227658272768" 
 # GOOGL
-CACHE_ID_RAW = "4137524583886487552"
+CACHE_ID_RAW = "1441533067696013312"
 # ---------------------------------------------------------
 
 vertexai.init(project=PROJECT_ID, location=LOCATION)
@@ -126,16 +132,16 @@ if __name__ == "__main__":
     # You can comment out lines to test different combinations
     
     # Scenario 1: Audio + Deck (Full Audit)
-    # result = perform_audit(audio_path="earnings_call.mp3", deck_path="investor_deck.pdf")
+    result = perform_audit(audio_path="testing data\\google.mp3", deck_path="testing data\\wasd.pdf")
     
     # Scenario 2: Transcript Only (Text Audit)
     # result = perform_audit(transcript_path="transcript.txt")
 
     # Scenario 3: Deck + Transcript (No Audio)
-    result = perform_audit(
-        deck_path="investor_deck.pdf", 
-        transcript_path="transcript.txt"
-    )
+    # result = perform_audit(
+    #     deck_path="investor_deck.pdf", 
+    #     transcript_path="transcript.txt"
+    # )
     
     if result:
         # Save the report

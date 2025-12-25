@@ -1,164 +1,236 @@
-import vertexai
-from vertexai.generative_models import (
-    GenerativeModel, 
-    Part, 
-    Tool, 
-    FunctionDeclaration,
-    GoogleSearchRetrieval
-)
-from vertexai.preview import caching
-import yfinance as yf
-import json
+
 import os
+os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = os.environ.get(
+    "GOOGLE_APPLICATION_CREDENTIALS",
+    os.path.abspath("project-sentry-481914-2d2d4c3bd6c9.json")
+)
+
+import vertexai
+from vertexai.generative_models import GenerativeModel, Part, Tool
+from vertexai.preview import caching
+import pyaudio
+import wave
+import threading
+import queue
+import time
+import json
+import tempfile
+from datetime import datetime
+
 
 # CONFIGURATION
+# ---------------------------------------------------------
+import sqlite3
 PROJECT_ID = "project-sentry-481914"
 LOCATION = "us-central1"
-CACHE_ID_RAW = "586999227658272768" # YOUR CACHE ID
-
-vertexai.init(project=PROJECT_ID, location=LOCATION)
-
-# ---------------------------------------------------------
-# 1. DEFINE CUSTOM TOOLS (The "Hands")
+CACHE_ID_RAW = None  # Will be set by ticker lookup or argument
+CHUNK_DURATION = 15 # Seconds of audio to process at a time
 # ---------------------------------------------------------
 
-def get_stock_price(ticker: str):
-    """
-    Fetches the real-time stock price and percentage change for a given ticker.
-    Args:
-        ticker: The stock symbol (e.g., 'GOOGL', 'AAPL').
-    """
+def get_cache_id(ticker, db_path="sentry_cache.db"):
     try:
-        print(f"📡 TOOL CALLED: Fetching live price for {ticker}...")
-        stock = yf.Ticker(ticker)
-        # Fast fetch of the last available price
-        hist = stock.history(period="1d")
-        if hist.empty:
-            return {"error": "No data found"}
-        
-        current_price = hist["Close"].iloc[-1]
-        open_price = hist["Open"].iloc[-1]
-        change_percent = ((current_price - open_price) / open_price) * 100
-        
-        return {
-            "current_price": round(current_price, 2),
-            "percent_change_today": round(change_percent, 2),
-            "status": "Market Open" if change_percent != 0 else "Market Closed/Pre-market"
-        }
+        conn = sqlite3.connect(db_path)
+        c = conn.cursor()
+        c.execute("SELECT cache_id FROM cache WHERE ticker = ?", (ticker.upper(),))
+        row = c.fetchone()
+        conn.close()
+        if row:
+            return row[0]
+        else:
+            return None
     except Exception as e:
-        return {"error": str(e)}
+        print(f"[Cache Lookup Error] {e}")
+        return None
 
-# Wrap the function in a Vertex AI Tool
-price_tool_func = FunctionDeclaration(
-    name="get_stock_price",
-    description="Get the current live stock price and percentage change.",
-    parameters={
-        "type": "object",
-        "properties": {
-            "ticker": {"type": "string", "description": "The stock ticker symbol"}
-        },
-    },
-)
+class SentryLiveEngine:
+    def __init__(self, cache_id=None):
+        self.is_running = False
+        self.audio_queue = queue.Queue()
+        self.result_queue = queue.Queue()
+        self.p = pyaudio.PyAudio()
+        self.stream = None
+        self.frames = []
+        
+        # Initialize Vertex AI
+        vertexai.init(project=PROJECT_ID, location=LOCATION)
+        self.model = self._load_model(cache_id)
+        self.chat_session = None
 
-# Combine Custom Tool + Google Search Grounding
-sentry_tools = Tool(
-    function_declarations=[price_tool_func],
-)
-google_search_tool = Tool.from_google_search_retrieval(
-    google_search_retrieval=GoogleSearchRetrieval()
-)
+    def _load_model(self, cache_id):
+        """Connects to the 10-Year Memory Cache."""
+        if not cache_id:
+            print("⚠️  No cache_id provided. Using default model.")
+            return GenerativeModel("gemini-2.5-flash")
+        print(f"🧠 Connecting to Sentry Memory: {cache_id}...")
+        full_cache_name = f"projects/{PROJECT_ID}/locations/{LOCATION}/cachedContents/{cache_id}"
+        try:
+            cached_content = caching.CachedContent.get(full_cache_name)
+            # We use Gemini 1.5 Flash for live speed, or Pro for depth. 
+            # Given we have a cache, we must use the model the cache was built for (Pro).
+            model = GenerativeModel.from_cached_content(cached_content=cached_content)
+            return model
+        except Exception as e:
+            print(f"❌ Failed to load cache: {e}")
+            # Fallback to standard model if cache fails
+            return GenerativeModel("gemini-2.5-flash")
 
-# ---------------------------------------------------------
-# 2. THE AUDIT LOGIC
-# ---------------------------------------------------------
+    def start_session(self):
+        """Starts a new Chat Session (Short-term memory)."""
+        self.chat_session = self.model.start_chat(response_validation=False)
+        self.is_running = True
+        
+        # Start Recording Thread
+        self.record_thread = threading.Thread(target=self._record_audio_loop)
+        self.record_thread.start()
+        
+        # Start Processing Thread
+        self.process_thread = threading.Thread(target=self._process_audio_loop)
+        self.process_thread.start()
+        
+        print("🎙️ Sentry Live Ears OPEN - Listening...")
 
-def get_formatted_cache_name(raw_id):
-    if raw_id.startswith("projects/"):
-        return raw_id
-    return f"projects/{PROJECT_ID}/locations/{LOCATION}/cachedContents/{raw_id}"
+    def stop_session(self):
+        """Stops the loops."""
+        self.is_running = False
+        if self.stream:
+            self.stream.stop_stream()
+            self.stream.close()
+        self.p.terminate()
+        print("🛑 Sentry Live Ears CLOSED.")
 
-def perform_live_audit(ticker, audio_path=None, deck_path=None, transcript_path=None):
-    print(f"🕵️‍♂️  Sentry Live Audit Initiated for ${ticker}...")
+    def _record_audio_loop(self):
+        """Captures audio from mic and chunks it."""
+        FORMAT = pyaudio.paInt16
+        CHANNELS = 1
+        RATE = 24000 # Gemini likes 16k or 24k
+        CHUNK = 1024
+        
+        self.stream = self.p.open(format=FORMAT,
+                                channels=CHANNELS,
+                                rate=RATE,
+                                input=True,
+                                frames_per_buffer=CHUNK)
 
-    # Load Memory
-    full_cache_name = get_formatted_cache_name(CACHE_ID_RAW)
-    try:
-        cached_content = caching.CachedContent.get(full_cache_name)
-    except Exception:
-        print("❌ Cache ID invalid.")
-        return
+        while self.is_running:
+            frames = []
+            # Record for CHUNK_DURATION seconds
+            for _ in range(0, int(RATE / CHUNK * CHUNK_DURATION)):
+                if not self.is_running: break
+                data = self.stream.read(CHUNK)
+                frames.append(data)
+            
+            if frames:
+                self.audio_queue.put((frames, RATE))
 
-    # Initialize Model WITH TOOLS
-    # We bind the tools here so the model knows it can use them
-    model = GenerativeModel.from_cached_content(
-        cached_content=cached_content,
-        tools=[sentry_tools, google_search_tool] 
-    )
+    def _process_audio_loop(self):
+        """Picks up audio chunks and sends to Gemini."""
+        while self.is_running:
+            try:
+                # Wait for audio, timeout to check is_running flag
+                frames, rate = self.audio_queue.get(timeout=1)
+            except queue.Empty:
+                continue
 
-    # Load Evidence
-    parts = []
-    if audio_path and os.path.exists(audio_path):
-        parts.append(Part.from_data(data=open(audio_path, "rb").read(), mime_type="audio/mp3"))
-    if deck_path and os.path.exists(deck_path):
-        parts.append(Part.from_data(data=open(deck_path, "rb").read(), mime_type="application/pdf"))
-    if transcript_path and os.path.exists(transcript_path):
-        parts.append(Part.from_text(open(transcript_path, "r", encoding="utf-8").read()))
+            # 1. Save chunk to temporary file (Vertex requires file/bytes)
+            # We use a temp file because managing raw bytes wrappers can be finicky
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temp_wav:
+                wf = wave.open(temp_wav.name, 'wb')
+                wf.setnchannels(1)
+                wf.setsampwidth(self.p.get_sample_size(pyaudio.paInt16))
+                wf.setframerate(rate)
+                wf.writeframes(b''.join(frames))
+                wf.close()
+                temp_filename = temp_wav.name
 
-    if not parts:
-        return "❌ No evidence files provided."
+            # 2. Send to Gemini
+            try:
+                analysis = self._analyze_chunk(temp_filename)
+                if analysis:
+                    self.result_queue.put(analysis)
+            finally:
+                # Cleanup temp file
+                os.remove(temp_filename)
 
-    # The Live-Aware Prompt
-    prompt = f"""
-    Perform a live forensic audit for ticker symbol: {ticker}.
-    
-    STEP 1: MARKET CHECK
-    - Use the `get_stock_price` tool immediately to check how the market is reacting to this news.
-    - If the stock is dropping >2%, adopt a highly critical tone.
-    - If the stock is rising >2%, check if the optimism is justified by the data.
+    def _analyze_chunk(self, audio_path):
+        """Sends audio to the Chat Session."""
+        with open(audio_path, "rb") as f:
+            audio_part = Part.from_data(data=f.read(), mime_type="audio/wav")
 
-    STEP 2: FACT CHECKING (Search Grounding)
-    - Verify any "Macroeconomic" claims (e.g., "Inflation is down", "Europe demand is weak") using Google Search.
-    - If the CEO claims a "record partnership", verify if news outlets have confirmed it.
+        # The "Incremental" Prompt
+        # We ask Gemini to maintain a running state.
+        prompt = """
+        SYSTEM: You are processing a LIVE earnings call stream.
+        
+        TASK:
+        1. Listen to this new audio segment.
+        2. Update your understanding of the call.
+        3. Identify any NEW "Red Flags" or "Key Insights".
+        4. Detect Executive Stress in this specific segment.
 
-    STEP 3: MULTIMODAL AUDIT
-    - Analyze the Audio/Deck/Transcript provided.
-    - Cross-reference with your 5-year Memory.
-
-    Output a JSON report with keys:
-    1. "market_context": {{ "price": "...", "reaction": "..." }}
-    2. "fact_check_failures": [List any claims debunked by Google Search]
-    3. "executive_stress_analysis": (From Audio)
-    4. "historical_contradictions": (From Memory)
-    5. "sentry_final_verdict": "BUY/SELL"
-    """
-    
-    parts.append(prompt)
-
-    print("... Reasoning (Consulting Market & Web)...")
-    
-    # We use automatic_function_calling so Gemini handles the API round-trips for us
-    response = model.generate_content(
-        parts,
-        tools=[sentry_tools, google_search_tool],
-        generation_config={
-            "response_mime_type": "application/json",
-            "temperature": 0.2
+        Output JSON:
+        {
+            "timestamp": "Current Segment",
+            "transcript_summary": "One sentence summary of what was just said.",
+            "new_red_flags": ["List specific concerning statements", "Visual inconsistencies if referenced"],
+            "executive_stress": "Low/Medium/High - Reason",
+            "sentry_alert": "True if a major contradiction with 10-K history was found"
         }
-    )
+        """
 
-    return response.text
+        try:
+            # We send the audio + prompt to the CHAT session.
+            # This preserves context from previous chunks!
+            response = self.chat_session.send_message(
+                [audio_part, prompt],
+                generation_config={"response_mime_type": "application/json"}
+            )
+            return json.loads(response.text)
+        except Exception as e:
+            print(f"⚠️ Analysis Error: {e}")
+            return None
 
+    def get_latest_updates(self):
+        """Generator that yields results to the UI."""
+        while not self.result_queue.empty():
+            yield self.result_queue.get()
+
+# ---------------------------------------------------------
+# TEST RUN (If run directly)
+# ---------------------------------------------------------
 if __name__ == "__main__":
-    # Test with GOOGL (or whichever ticker you built memory for)
-    # Ensure you have at least one file (deck or transcript) to run the test
-    report = perform_live_audit(
-        ticker="GOOGL",
-        deck_path="investor_deck.pdf",
-        transcript_path="transcript.txt"
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--ticker",
+        type=str,
+        default=None,
+        help="Ticker symbol to use for cache lookup (e.g., AAPL)",
     )
-    
-    if report:
-        print("\n✅ Live Report Generated:")
-        print(report)
-        with open("live_sentry_report.json", "w") as f:
-            f.write(report)
+    parser.add_argument(
+        "--cache_id",
+        type=str,
+        default=None,
+        help="Directly provide a cache_id to use (overrides ticker lookup)",
+    )
+    args = parser.parse_args()
+
+    cache_id = args.cache_id
+    if not cache_id and args.ticker:
+        cache_id = get_cache_id(args.ticker)
+        if cache_id:
+            print(f"[CACHE] Found cache_id for {args.ticker}: {cache_id}")
+        else:
+            print(f"[CACHE] No cache_id found for {args.ticker}.")
+    elif cache_id:
+        print(f"[CACHE] Using provided cache_id: {cache_id}")
+
+    engine = SentryLiveEngine(cache_id=cache_id)
+    engine.start_session()
+    try:
+        while True:
+            for update in engine.get_latest_updates():
+                print(f"\n[{datetime.now().strftime('%H:%M:%S')}] 🚨 SENTRY UPDATE:")
+                print(json.dumps(update, indent=2))
+            time.sleep(1)
+    except KeyboardInterrupt:
+        engine.stop_session()

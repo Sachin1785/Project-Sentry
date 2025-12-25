@@ -1,19 +1,22 @@
 import os
+from dotenv import load_dotenv
 import vertexai
 from vertexai.generative_models import Part
 from vertexai.preview import caching
 from google.cloud import storage
 import datetime
 
+
 # CONFIGURATION
 # ---------------------------------------------------------
-PROJECT_ID = "project-sentry-481914"
-LOCATION = "us-central1"
-BUCKET_NAME = "sentry-financial-data-lake"
+load_dotenv()
+PROJECT_ID = os.getenv("PROJECT_ID")
+LOCATION = os.getenv("LOCATION")
+BUCKET_NAME = os.getenv("BUCKET_NAME")
 # ---------------------------------------------------------
 
 # Authenticate (if not already handled by environment)
-os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = "project-sentry-481914-2d2d4c3bd6c9.json"
+os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
 
 vertexai.init(project=PROJECT_ID, location=LOCATION)
 
