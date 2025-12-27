@@ -1,5 +1,3 @@
----
-
 # Project Sentry – Feature Documentation
 
 ## Overview
@@ -220,13 +218,3 @@ graph TD
   style External fill:#f3f0ff,stroke:#7048e8,stroke-width:2px
 
 ```
-
----
-
-For more details, see the source files:
-- Backend: audit_call.py, build_memory.py, fastapi_server.py, ingest_filings.py, live_audit.py, live_version.py
-- Frontend: App.tsx, services, components
-
----
-
-**Project Sentry** provides a full-stack, multimodal, and context-aware financial analysis platform, leveraging the latest in LLM and cloud technologies for forensic investment research.
