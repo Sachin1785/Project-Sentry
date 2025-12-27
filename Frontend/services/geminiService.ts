@@ -312,14 +312,27 @@ export const generateInvestmentMemorandum = async (
     
     IMPORTANT: For any macroeconomic claims (e.g., "Inflation is down", "Europe demand is weak") or partnership announcements (e.g., "record partnership"), use Google Search to fact-check and verify if these claims are supported by recent news or data. List any claims that cannot be verified or are contradicted by search results.
     
-    The Memo must have the following sections:
-    1. EXECUTIVE SUMMARY: Recommendation (BUY/SELL/HOLD) based on forensic risks.
-    2. FORENSIC RED FLAGS: Synthesize the audio and visual anomalies.
-    3. FACT-CHECK FINDINGS: List any macroeconomic or partnership claims that failed Google Search verification, with a brief explanation.
-    4. FUNDAMENTAL CONTRADICTIONS: Cross-reference the SEC filings (from context) with the visual/audio claims. Are they telling the truth?
-    5. VERDICT: Final risk assessment score (1-10, where 10 is high risk).
-    
-    Format the output in clean Markdown.
+    At the very top of your response, output a JSON block with the following keys:
+    {
+      "summary": "3-5 sentence executive summary",
+      "risk_score": 1-10,
+      "red_flags": integer,
+      "sentiment": "positive|neutral|negative",
+      "verdict": "BUY|SELL|HOLD",
+      "sankey": {
+        "nodes": [
+          { "name": "Claim: ..." },
+          { "name": "SEC: ..." },
+          { "name": "Contradiction: ..." }
+        ],
+        "links": [
+          { "source": 0, "target": 1, "value": 1 },
+          { "source": 1, "target": 2, "value": 1 }
+        ]
+      }
+    }
+    After the JSON, provide a clear, concise summary and conclusion.
+    Then, include the full detailed investment memorandum in Markdown.
   `;
 
   try {
@@ -340,7 +353,32 @@ export const generateInvestmentMemorandum = async (
 
     const response = await ai.models.generateContent(requestOptions);
 
-    return response.text || "Failed to generate memorandum.";
+    const responseText = response.text || "Failed to generate memorandum.";
+    
+    // Parse JSON block from response
+    const jsonMatch = responseText.match(/^```json\s*\n({[\s\S]*?})\s*\n```/) || responseText.match(/^({[\s\S]*?})\n/);
+    let parsedData = null;
+    let cleanedMarkdown = responseText;
+    
+    if (jsonMatch) {
+      try {
+        parsedData = JSON.parse(jsonMatch[1]);
+        // Remove the JSON block from the response
+        cleanedMarkdown = responseText.replace(jsonMatch[0], '').trim();
+      } catch (error) {
+        console.error('Failed to parse JSON from response:', error);
+      }
+    }
+    
+    // Return both parsed data and cleaned markdown
+    if (parsedData) {
+      return JSON.stringify({
+        markdown: cleanedMarkdown,
+        ...parsedData
+      });
+    }
+    
+    return responseText;
   } catch (error) {
     console.error("Memo generation failed", error);
     return `Critical error during memorandum synthesis: ${(error as Error).message}`;

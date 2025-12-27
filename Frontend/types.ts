@@ -10,6 +10,15 @@ export interface AnalysisResult {
   visualAnalysis?: string;
   historicalContext?: string;
   finalMemorandum?: string;
+  summary?: string;
+  risk_score?: number;
+  red_flags?: number;
+  sentiment?: string;
+  verdict?: string;
+  sankey?: {
+    nodes: { name: string }[];
+    links: { source: number; target: number; value: number }[];
+  };
 }
 
 export interface StockData {

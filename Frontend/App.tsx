@@ -16,6 +16,8 @@ import {
 import MarkdownRenderer from './components/MarkdownRenderer';
 import ThemeToggle from './components/ThemeToggle';
 import LiveMode from './components/LiveMode';
+import SankeyDiagram from './components/SankeyDiagram';
+import SummaryDashboard from './components/SummaryDashboard';
 
 import { AppState, LogEntry, AnalysisResult, StockData } from './types';
 import { getMockStockData } from './services/mockIngestion';
@@ -148,7 +150,33 @@ const App: React.FC = () => {
         stock,
         usedCacheId
       );
-      setResults(prev => ({ ...prev, finalMemorandum: memo }));
+      
+      // Try to parse JSON data from the response
+      let parsedMemo = memo;
+      let extractedData = {};
+      try {
+        const parsed = JSON.parse(memo);
+        if (parsed.markdown) {
+          parsedMemo = parsed.markdown;
+          extractedData = {
+            summary: parsed.summary,
+            risk_score: parsed.risk_score,
+            red_flags: parsed.red_flags,
+            sentiment: parsed.sentiment,
+            verdict: parsed.verdict,
+            sankey: parsed.sankey
+          };
+        }
+      } catch (error) {
+        // If parsing fails, use the response as-is
+        console.log('Using response as markdown:', error);
+      }
+      
+      setResults(prev => ({ 
+        ...prev, 
+        finalMemorandum: parsedMemo,
+        ...extractedData
+      }));
       addLog(`Investment Memorandum Generated successfully.`, 'success');
       setAppState(AppState.COMPLETE);
     } catch (error) {
@@ -429,6 +457,12 @@ const App: React.FC = () => {
             colorClass="google-yellow"
           />
         </section>
+        
+        {/* Summary Dashboard */}
+        <SummaryDashboard results={results} />
+        
+        {/* Sankey Diagram for Contradiction Flow */}
+        {results.sankey && <SankeyDiagram sankey={results.sankey} />}
 
         {/* Bottom Section: Investment Memo */}
         {/* Allow this section to grow naturally. The main container (main) handles scrolling. */}

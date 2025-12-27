@@ -36,7 +36,7 @@ const LiveMode: React.FC<LiveModeProps> = ({ ticker }) => {
       setLiveState(LiveState.RECORDING);
       setRecordingTime(0);
       
-      const recorder = new LiveAudioRecorder(handleUpdate, 30000); // 30 second chunks
+      const recorder = new LiveAudioRecorder(handleUpdate, 15000); // 30 second chunks
       setAudioRecorder(recorder);
       
       await recorder.startRecording();
