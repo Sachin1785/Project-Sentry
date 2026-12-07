@@ -11,3 +11,8 @@ wheels/
 
 .env
 .env.local
+
+# Google Cloud service-account keys
+project-sentry-*.json
+*service-account*.json
+*-credentials.json
